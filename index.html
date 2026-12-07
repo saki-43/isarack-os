@@ -1569,7 +1569,7 @@ html.dark-mode #alm-wrap .al-nota b{color:#F0C878}
 const STORAGE_KEY='isarack-v3',ESTATUS_OPTS=['Pendiente','En proceso','Completado','Cancelado'],REPSE_OPTS=['C/ REPSE','S/ REPSE','S/ IMSS','Solo Entrega'],ARMADO_OPTS=['Pendiente','En proceso','Listo'],SISTEMAS_OPTS=['Selectivo','Picking','Aplic','Cantilever','Mecano','Mezzanine','Entrega'];
 // ── VERSIÓN DE LA APP (para auto-actualización) ──
 // Sube este número cada vez que publiques cambios. La app avisa a los usuarios cuando hay una versión más nueva.
-const APP_VERSION='2026.12.04.01';
+const APP_VERSION='2026.12.07.01';
 // ══ ACCESORIOS CON SKU PROPIO (Isaac, 9 nov 2026) ══
 // Botas, protectores (pasillo, laterales, puntal, carril drive-in), topes de tarima, mallas
 // anticaida y sus sujeciones pasaron de SEL-/DRI- a ACC-0001…0061, sistema ACCESORIOS.
@@ -7366,14 +7366,15 @@ const _MAT_RECETAS={
 function _matEscalera(producto){
   const m=/ESCALERA DE (\d+) STEPS/i.exec(String(producto||''));if(!m)return null;
   const n=+m[1],PER=8,HUE=9.06,TIRA=_MAT_TRAMO_IN,ce=x=>Math.ceil(x-1e-9);
-  const alto=n*PER,des=n*HUE,diag=Math.hypot(alto,des),cal=alto/12>10?'12':'14';
+  // n peraltes y n-1 huellas: el ultimo peralte llega al piso de arriba (Isaac, 7 dic 2026).
+  const alto=n*PER,des=Math.max(1,n-1)*HUE,diag=Math.hypot(alto,des),cal=alto/12>10?'12':'14';
   const angPorTira=Math.floor(TIRA/HUE),solPorTira=Math.floor(TIRA/47);
   const tubPorTira=Math.max(1,Math.floor(TIRA/diag));
   const tubos=diag>TIRA?4*ce(diag/TIRA):ce(4/tubPorTira);
   const r1=x=>Math.round(x*100)/100;
   return {unidad:'escalera recta de '+n+' escalones (alto '+r1(alto)+'", diagonal '+r1(diag)+'")',tramos:[
     {mat:'Montén 6" cal. '+cal+' × 6 m',cant:2*ce(diag/TIRA)},
-    {mat:'Ángulo 1½" × 1/8" × 6 m',cant:ce(2*n/angPorTira)},
+    {mat:'Ángulo 1½" × 1/8" × 6 m',cant:ce(2*Math.max(1,n-1)/angPorTira)},
     {mat:'Solera 2" × ¼" × 6 m',cant:ce(6/solPorTira)},
     {mat:'Tubo 1½" céd. 30 × 6 m',cant:tubos}]};
 }
