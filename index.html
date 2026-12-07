@@ -1569,7 +1569,7 @@ html.dark-mode #alm-wrap .al-nota b{color:#F0C878}
 const STORAGE_KEY='isarack-v3',ESTATUS_OPTS=['Pendiente','En proceso','Completado','Cancelado'],REPSE_OPTS=['C/ REPSE','S/ REPSE','S/ IMSS','Solo Entrega'],ARMADO_OPTS=['Pendiente','En proceso','Listo'],SISTEMAS_OPTS=['Selectivo','Picking','Aplic','Cantilever','Mecano','Mezzanine','Entrega'];
 // ── VERSIÓN DE LA APP (para auto-actualización) ──
 // Sube este número cada vez que publiques cambios. La app avisa a los usuarios cuando hay una versión más nueva.
-const APP_VERSION='2026.12.07.01';
+const APP_VERSION='2026.12.07.02';
 // ══ ACCESORIOS CON SKU PROPIO (Isaac, 9 nov 2026) ══
 // Botas, protectores (pasillo, laterales, puntal, carril drive-in), topes de tarima, mallas
 // anticaida y sus sujeciones pasaron de SEL-/DRI- a ACC-0001…0061, sistema ACCESORIOS.
@@ -15909,13 +15909,16 @@ function sincronizarFleteVenta(){
     // El usuario ya editó el precio del flete, no lo tocamos
     return;
   }
-  for(let k=vtaLineas.length-1;k>=0;k--){const l=vtaLineas[k];if(l&&!l.tipo&&/^SERVICIO DE FLETE/i.test(((l.producto||'')+'').trim()))vtaLineas.splice(k,1);}
+  // El descuento del flete se respeta al recalcularlo (p. ej. 100 % = envio gratis).
+  // Antes el renglon se borraba y volvia a nacer con 0 % (Isaac, 7 dic 2026).
+  let _descFlete=0;
+  for(let k=vtaLineas.length-1;k>=0;k--){const l=vtaLineas[k];if(l&&!l.tipo&&/^SERVICIO DE FLETE/i.test(((l.producto||'')+'').trim())){if(!_descFlete)_descFlete=parseFloat(l.descuento)||0;vtaLineas.splice(k,1);}}
   const incDom=(document.getElementById('vf-domicilio')?.value||'SI');
   if(incDom==='NO')return;
   const sub=(typeof _subtotalVentaSinIVA==='function')?_subtotalVentaSinIVA():0;
   if(sub<=0)return;
   const r=calcularFlete(sub);
-  if(r.flete>0)vtaLineas.push({producto:'SERVICIO DE FLETE',desc:'',cantidad:1,precio:r.flete,impuesto:8,descuento:0,_fleteAuto:true});
+  if(r.flete>0)vtaLineas.push({producto:'SERVICIO DE FLETE',desc:'',cantidad:1,precio:r.flete,impuesto:8,descuento:Math.min(100,Math.max(0,_descFlete)),_fleteAuto:true});
 }
 function sincronizarInstalacionVenta(){
   if(typeof vtaLineas==='undefined'||!Array.isArray(vtaLineas))return;
