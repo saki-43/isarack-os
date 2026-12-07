@@ -1569,7 +1569,7 @@ html.dark-mode #alm-wrap .al-nota b{color:#F0C878}
 const STORAGE_KEY='isarack-v3',ESTATUS_OPTS=['Pendiente','En proceso','Completado','Cancelado'],REPSE_OPTS=['C/ REPSE','S/ REPSE','S/ IMSS','Solo Entrega'],ARMADO_OPTS=['Pendiente','En proceso','Listo'],SISTEMAS_OPTS=['Selectivo','Picking','Aplic','Cantilever','Mecano','Mezzanine','Entrega'];
 // ── VERSIÓN DE LA APP (para auto-actualización) ──
 // Sube este número cada vez que publiques cambios. La app avisa a los usuarios cuando hay una versión más nueva.
-const APP_VERSION='2026.12.07.02';
+const APP_VERSION='2026.12.07.03';
 // ══ ACCESORIOS CON SKU PROPIO (Isaac, 9 nov 2026) ══
 // Botas, protectores (pasillo, laterales, puntal, carril drive-in), topes de tarima, mallas
 // anticaida y sus sujeciones pasaron de SEL-/DRI- a ACC-0001…0061, sistema ACCESORIOS.
@@ -14404,9 +14404,10 @@ function _flashHulk(){
 function _misDestinatarios(){
   const u=getCurrentUser();if(!u)return [];
   const d=[u.email,'rol:'+(u.rol||''),'todos'];
-  const nom=u.nombreComercial||u.nombre;
-  if(nom){const c=_canonNotif(nom);if(c)d.push('comercial:'+c);}
-  return d.filter(Boolean);
+  // Nombre comercial Y nombre de usuario, normalizados y tal cual: si el usuario de un
+  // equipo quedo con otro nombre (p. ej. sin "Ing."), igual le llegan sus avisos.
+  [u.nombreComercial,u.nombre].forEach(nom=>{if(!nom)return;const c=_canonNotif(nom);if(c)d.push('comercial:'+c);d.push('comercial:'+String(nom).trim());});
+  return Array.from(new Set(d.filter(Boolean)));
 }
 let _notifs=[];
 async function cargarNotificaciones(){
@@ -14425,12 +14426,36 @@ async function cargarNotificaciones(){
       const _nuevos=_soyFacturador?_notifs.filter(n=>n&&!n.leida&&/HULK/i.test(n.titulo||'')&&n.destinatario==='comercial:Adrian Solorzano'&&_fl.indexOf(n.id)<0):[];
       if(_nuevos.length&&typeof _flashHulk==='function'){_flashHulk();_nuevos.forEach(n=>_fl.push(n.id));localStorage.setItem('_hulkFlashed',JSON.stringify(_fl.slice(-200)));}
     }catch(e){}
+    try{_popNotifsNuevas(data);}catch(e){}
     const noLeidas=data.filter(n=>!n.leida).length;
     const b=document.getElementById('notif-badge');
     if(b){b.textContent=noLeidas>9?'9+':String(noLeidas);b.style.display=noLeidas?'flex':'none';}
     const p=document.getElementById('notif-panel');
     if(p&&p.style.display!=='none')renderNotifPanel();
   }catch(e){}
+}
+// v2026.12.07.03: los avisos de factura llegaban solo como numerito en la campana y los
+// vendedores no los veian (Miguel tenia 56 sin leer). Ahora los avisos NUEVOS dirigidos a
+// la persona (factura hecha / pagada / complemento / te pasaron una cotizacion) salen en
+// una tarjeta en pantalla con un sonido corto, una sola vez por aviso y por equipo.
+function _popNotifsNuevas(data){
+  const ids=JSON.parse(localStorage.getItem('_notifPop')||'[]');
+  const primera=!localStorage.getItem('_notifPopIni');
+  const lim=Date.now()-3*24*3600*1000;
+  const nuevas=(data||[]).filter(n=>n&&!n.leida&&ids.indexOf(n.id)<0&&String(n.destinatario||'').indexOf('comercial:')===0
+    &&/Factura|PAGADA|Complemento|Te pasaron/i.test(n.titulo||'')&&!/HULK/i.test(n.titulo||'')&&Date.parse(n.created_at||0)>lim);
+  // La primera vez en este equipo solo se marcan como vistas (no se avienta el rezago).
+  if(primera){localStorage.setItem('_notifPopIni','1');}
+  nuevas.forEach(n=>ids.push(n.id));localStorage.setItem('_notifPop',JSON.stringify(ids.slice(-300)));
+  if(primera||!nuevas.length)return;
+  let c=document.getElementById('_notif-pop');
+  if(!c){c=document.createElement('div');c.id='_notif-pop';
+    c.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9998;max-width:min(360px,calc(100vw - 32px));background:#fff;border:2px solid #D85A30;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:12px 14px;font-size:13px;color:#1a1a1a';
+    document.body.appendChild(c);}
+  c.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1">🔔 Aviso'+(nuevas.length>1?'s ('+nuevas.length+')':'')+'</b><button onclick="document.getElementById(\'_notif-pop\').remove()" style="background:none;border:none;font-size:16px;cursor:pointer;color:#888">✕</button></div>'
+    +nuevas.slice(0,4).map(n=>'<div style="padding:5px 0;border-top:1px solid #f0eee9"><div style="font-weight:700">'+_escNotif(n.titulo)+'</div>'+(n.mensaje?'<div style="color:#666;font-size:12px">'+_escNotif(n.mensaje)+'</div>':'')+'</div>').join('')
+    +'<button onclick="document.getElementById(\'_notif-pop\').remove();if(typeof toggleNotifPanel===\'function\')toggleNotifPanel()" style="margin-top:8px;width:100%;background:#D85A30;color:#fff;border:none;border-radius:8px;padding:7px;font-weight:700;cursor:pointer">Ver notificaciones</button>';
+  try{const A=window.AudioContext||window.webkitAudioContext;if(A){const ac=new A(),o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(0.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.25,ac.currentTime+0.02);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.5);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.55);}}catch(e){}
 }
 function _escNotif(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 // v2026.11.10.06: en el celular el panel tapaba la campana y no había cómo cerrarlo.
