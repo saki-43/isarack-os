@@ -7366,8 +7366,9 @@ const _MAT_RECETAS={
 function _matEscalera(producto){
   const m=/ESCALERA DE (\d+) STEPS/i.exec(String(producto||''));if(!m)return null;
   const n=+m[1],PER=8,HUE=9.06,TIRA=_MAT_TRAMO_IN,ce=x=>Math.ceil(x-1e-9);
-  // n peraltes y n-1 huellas: el ultimo peralte llega al piso de arriba (Isaac, 7 dic 2026).
-  const alto=n*PER,des=Math.max(1,n-1)*HUE,diag=Math.hypot(alto,des),cal=alto/12>10?'12':'14';
+  // n peraltes y n-1 huellas: el ultimo peralte llega al piso de arriba. La diagonal del
+  // monten se mide POR ARRIBA desde el piso: n x hypot(huella, peralte) (Isaac, 7 dic 2026).
+  const alto=n*PER,diag=n*Math.hypot(HUE,PER),cal=alto/12>10?'12':'14';
   const angPorTira=Math.floor(TIRA/HUE),solPorTira=Math.floor(TIRA/47);
   const tubPorTira=Math.max(1,Math.floor(TIRA/diag));
   const tubos=diag>TIRA?4*ce(diag/TIRA):ce(4/tubPorTira);
